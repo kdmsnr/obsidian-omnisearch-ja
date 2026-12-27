@@ -120,6 +120,20 @@ describe('SearchEngine', () => {
       ).toEqual([])
     })
 
+    it('includes tags for display on Japanese substring matches', async () => {
+      const doc = makeDocument('menu.md', 'ショートケーキ')
+      doc.tags = ['#お菓子', '#menu']
+      const engine = await setup([doc])
+      const query = new Query('ケーキ', {
+        ignoreDiacritics: true,
+        ignoreArabicDiacritics: false,
+      })
+
+      expect(await engine.getSuggestions(query)).toMatchObject([
+        { path: 'menu.md', tags: ['#お菓子', '#menu'] },
+      ])
+    })
+
     it('preserves English prefixes and filters for substring-only matches', async () => {
       const engine = await setup([
         makeDocument('food/a.md', 'menu ショートケーキ'),
