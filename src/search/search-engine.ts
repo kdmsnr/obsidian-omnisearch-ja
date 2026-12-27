@@ -68,7 +68,7 @@ export class SearchEngine {
       this.indexedDocuments = new Map(cache.paths.map(doc => [doc.path, doc]))
       return true
     }
-    logVerbose('Omnisearch - No cache found')
+    console.debug('Omnisearch - No cache found')
     return false
   }
 
