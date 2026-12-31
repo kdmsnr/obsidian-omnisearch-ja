@@ -2,6 +2,7 @@ import esbuild from 'esbuild'
 import { copy } from 'esbuild-plugin-copy'
 import esbuildSvelte from 'esbuild-svelte'
 import { builtinModules } from 'node:module'
+import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'path'
 import process from 'process'
 import { sveltePreprocess } from 'svelte-preprocess'
@@ -44,10 +45,23 @@ const context = await esbuild.context({
     }),
     copy({
       assets: {
-        from: ['manifest.json', './assets/styles.css'],
+        from: ['./assets/styles.css'],
         to: ['./'],
       },
     }),
+    {
+      name: 'omnisearch-ja-manifest',
+      setup(build) {
+        build.onEnd(({ errors }) => {
+          if (errors.length) return
+          // Keep the source manifest in sync with upstream version bumps.
+          const manifest = JSON.parse(readFileSync('manifest.json', 'utf8'))
+          manifest.id = 'omnisearch-ja'
+          manifest.name = 'Omnisearch JA'
+          writeFileSync('dist/manifest.json', JSON.stringify(manifest, null, 2) + '\n')
+        })
+      },
+    },
   ],
   format: 'cjs',
   target: 'chrome98',

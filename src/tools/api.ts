@@ -1,4 +1,4 @@
-import type { AppWithPlugins, ResultNote } from '../globals'
+import type { ResultNote } from '../globals'
 import { Query } from '../search/query'
 import type OmnisearchPlugin from '../main'
 import { OmnisearchVaultModal } from '../components/modals'
@@ -69,20 +69,24 @@ export function registerAPI(plugin: OmnisearchPlugin): void {
   }
   registed = true
 
-  // Url scheme for obsidian://omnisearch?query=foobar
-  plugin.registerObsidianProtocolHandler('omnisearch', params => {
+  const openSearch = (params: Record<string, string>) => {
     new OmnisearchVaultModal(plugin, params.query).open()
-  })
+  }
+  plugin.registerObsidianProtocolHandler(plugin.manifest.id, openSearch)
 
   const api = getApi(plugin)
+  Object.assign(plugin, { api })
 
-  // Public api
-  // @ts-expect-error - the global API is only declared at runtime
-  window['omnisearch'] = api
-  // Deprecated
-  const registry = (plugin.app as AppWithPlugins).plugins?.plugins
-  if (registry?.['omnisearch']) {
-    ;(registry['omnisearch'] as { api?: ReturnType<typeof getApi> }).api = api
+  // Preserve existing integrations without taking ownership of another instance.
+  const host = window as Window & { omnisearch?: typeof api }
+  if (!host.omnisearch) {
+    if (plugin.manifest.id !== 'omnisearch') {
+      plugin.registerObsidianProtocolHandler('omnisearch', openSearch)
+    }
+    host.omnisearch = api
+    plugin.register(() => {
+      if (host.omnisearch === api) delete host.omnisearch
+    })
   }
 }
 

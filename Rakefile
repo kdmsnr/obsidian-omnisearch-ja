@@ -5,6 +5,8 @@ require 'open3'
 require 'tmpdir'
 
 PLUGIN_FILES = %w[main.js styles.css manifest.json].freeze
+JA_ID = 'omnisearch-ja'
+JA_NAME = 'Omnisearch JA'
 UPSTREAM_URL = 'https://github.com/scambier/obsidian-omnisearch.git'
 
 def git(*args)
@@ -44,22 +46,39 @@ end
 def build_ja
   sh 'pnpm', 'install', '--frozen-lockfile'
   sh 'pnpm', 'test'
-  sh 'node', 'build-ja.mjs'
+  sh 'pnpm', 'run', 'build'
 
   source = manifest
   unless source.fetch('id') == 'omnisearch' &&
-         manifest('dist') == source.merge('name' => 'Omnisearch JA') &&
+         manifest('dist') == source.merge('id' => JA_ID, 'name' => JA_NAME) &&
          File.binread('dist/main.js').include?('ja-substring-') &&
          File.size?('dist/styles.css')
     abort '日本語版のビルド結果を確認できません。'
   end
 end
 
-def install_plugin(dir)
+def first_install(plugins)
+  # Publish the complete plugin directory at once. Never overwrite upstream.
+  Dir.mktmpdir('.omnisearch-', plugins) do |stage|
+    target = File.join(stage, JA_ID)
+    Dir.mkdir(target)
+    FileUtils.cp(PLUGIN_FILES.map { |f| "dist/#{f}" }, target)
+    original = File.join(plugins, 'omnisearch')
+    settings = File.join(original, 'data.json')
+    if File.file?(settings) && File.file?(File.join(original, 'manifest.json')) &&
+       manifest(original)['id'] == 'omnisearch'
+      FileUtils.cp(settings, target)
+    end
+    File.rename(target, File.join(plugins, JA_ID))
+  end
+  puts "#{JA_NAME} をインストールしました。Obsidian で Omnisearch を無効にし、#{JA_NAME} を有効にしてください。"
+end
+
+def update_plugin(dir)
   current = manifest(dir)
-  abort 'インストール先のプラグイン ID が違います。' unless current['id'] == 'omnisearch'
+  abort 'インストール先のプラグイン ID が違います。' unless current['id'] == JA_ID
   if Gem::Version.new(current.fetch('version')) > Gem::Version.new(manifest.fetch('version'))
-    abort '保管庫にある Omnisearch のほうが新しいため、更新を中止しました。'
+    abort '保管庫にある Omnisearch JA のほうが新しいため、更新を中止しました。'
   end
   if PLUGIN_FILES.all? { |f| FileUtils.compare_file("dist/#{f}", File.join(dir, f)) }
     puts '保管庫には同じ日本語版が入っています。'
@@ -93,9 +112,9 @@ def reload_plugin(vault)
   cli = ['obsidian', "vault=#{File.basename(vault)}"]
   path, status = Open3.capture2(*cli, 'vault', 'info=path')
   if status.success? && File.identical?(vault, path.strip)
-    output, status = Open3.capture2(*cli, 'plugin:reload', 'id=omnisearch')
+    output, status = Open3.capture2(*cli, 'plugin:reload', "id=#{JA_ID}")
     puts output
-    return if status.success? && output.match?(/^Reloaded: omnisearch$/i)
+    return if status.success? && output.match?(/^Reloaded: #{JA_ID}$/i)
   end
   warn '再読み込みを確認できません。Obsidian を再起動してください。'
 rescue Errno::ENOENT
@@ -104,9 +123,15 @@ end
 
 def install_ja
   vault = File.realpath(File.expand_path(ENV.fetch('VAULT', '~/obsidian')))
-  dir = File.join(vault, '.obsidian', 'plugins', 'omnisearch')
-  abort "#{dir} に Omnisearch が見つかりません。" unless File.file?(File.join(dir, 'manifest.json'))
-  return unless install_plugin(dir)
+  config = File.join(vault, '.obsidian')
+  abort "#{config} が見つかりません。" unless File.directory?(config)
+  plugins = File.join(config, 'plugins')
+  FileUtils.mkdir_p(plugins)
+  dir = File.join(plugins, JA_ID)
+  abort 'インストール先がシンボリックリンクです。' if File.symlink?(dir)
+  return first_install(plugins) unless File.exist?(dir)
+  abort "#{dir} に manifest.json が見つかりません。" unless File.file?(File.join(dir, 'manifest.json'))
+  return unless update_plugin(dir)
 
   if ENV['RELOAD'] == '0'
     puts 'Obsidian を再起動してください。'

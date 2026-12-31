@@ -79,7 +79,7 @@ export default class OmnisearchPlugin extends Plugin {
       return
     }
 
-    await cleanOldCacheFiles(this.app)
+    await cleanOldCacheFiles(this.app, this.manifest.id)
     await this.database.clearOldDatabases()
 
     registerAPI(this)
@@ -194,9 +194,6 @@ export default class OmnisearchPlugin extends Plugin {
   }
 
   onunload(): void {
-    // @ts-expect-error - the global API is defined at runtime in tools/api.ts
-    delete window['omnisearch']
-
     if (this.refreshIndexCallback) {
       removeEventListener('blur', this.refreshIndexCallback)
     }
@@ -209,7 +206,7 @@ export default class OmnisearchPlugin extends Plugin {
   }
 
   addRibbonButton(): void {
-    this.ribbonButton = this.addRibbonIcon('search', 'Omnisearch', _evt => {
+    this.ribbonButton = this.addRibbonIcon('search', this.manifest.name, _evt => {
       new OmnisearchVaultModal(this).open()
     })
   }
@@ -327,14 +324,15 @@ export default class OmnisearchPlugin extends Plugin {
  * Read the files and feed them to Minisearch
  */
 
-async function cleanOldCacheFiles(app: App) {
+async function cleanOldCacheFiles(app: App, pluginId: string) {
+  const dir = `${app.vault.configDir}/plugins/${pluginId}`
   const toDelete = [
-    `${app.vault.configDir}/plugins/omnisearch/searchIndex.json`,
-    `${app.vault.configDir}/plugins/omnisearch/notesCache.json`,
-    `${app.vault.configDir}/plugins/omnisearch/notesCache.data`,
-    `${app.vault.configDir}/plugins/omnisearch/searchIndex.data`,
-    `${app.vault.configDir}/plugins/omnisearch/historyCache.json`,
-    `${app.vault.configDir}/plugins/omnisearch/pdfCache.data`,
+    `${dir}/searchIndex.json`,
+    `${dir}/notesCache.json`,
+    `${dir}/notesCache.data`,
+    `${dir}/searchIndex.data`,
+    `${dir}/historyCache.json`,
+    `${dir}/pdfCache.data`,
   ]
   for (const item of toDelete) {
     if (await app.vault.adapter.exists(item)) {

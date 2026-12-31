@@ -20,17 +20,13 @@ export class Database extends Dexie {
   embeds!: Dexie.Table<{ embedded: string; referencedBy: string[] }, string>
 
   constructor(private plugin: OmnisearchPlugin) {
-    super(Database.getDbName(plugin.app.appId))
+    super(`${plugin.manifest.id}/cache/${plugin.app.appId}`)
     // Database structure
     this.version(Database.dbVersion).stores({
       searchHistory: '++id',
       minisearch: 'date',
       embeds: 'embedded',
     })
-  }
-
-  private static getDbName(appId: string) {
-    return 'omnisearch/cache/' + appId
   }
 
   //#endregion Table declarations
@@ -73,7 +69,7 @@ export class Database extends Dexie {
   public async clearOldDatabases(): Promise<void> {
     const toDelete = (await indexedDB.databases()).filter(
       db =>
-        db.name === Database.getDbName(this.plugin.app.appId) &&
+        db.name === this.name &&
         // version multiplied by 10 https://github.com/dexie/Dexie.js/issues/59
         db.version !== Database.dbVersion * 10
     )

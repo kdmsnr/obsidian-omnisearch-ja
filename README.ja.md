@@ -14,11 +14,27 @@
 
 検索結果の順位を決めるときは、`Intl.Segmenter` で日本語を単語に分け、MiniSearch で単語の一致を評価します。単語の途中でも、検索語がそのまま含まれていれば検索結果に残ります。
 
+## 日本語版のインストール
+
+Obsidian は本家の Omnisearch（`omnisearch`）と日本語版の Omnisearch JA（`omnisearch-ja`）を別のプラグインとして扱います。本家を更新しても日本語版のファイルは変わりません。
+
+Git、Ruby、Rake、Node.js、pnpm を用意し、リポジトリのルートで次のコマンドを実行します。既定のインストール先は `~/obsidian/.obsidian/plugins/omnisearch-ja/` です。別の保管庫を使う場合は `rake install VAULT="/path/to/vault"` と指定します。
+
+```sh
+rake install
+```
+
+初回のみ、本家または旧日本語版の `omnisearch/data.json` があれば、設定を日本語版にコピーします。以降はそれぞれの設定を別々に保存します。
+
+1. Obsidian の「設定」→「コミュニティプラグイン」で Omnisearch を無効にし、Omnisearch JA を有効にします。一覧に日本語版が表示されなければ、Obsidian を再起動します。
+2. 本家でホットキーを使っていた場合は、「設定」→「ホットキー」で `Omnisearch JA` を検索し、`Vault search` と `In-file search` に割り当てます。
+3. インデックスの作成が終わったら検索できます。検索履歴とインデックスはプラグインごとに保存します。
+
+既存の連携で使う `window.omnisearch` と `obsidian://omnisearch` を日本語版でも利用できるように、本家は無効のままにしてください。日本語版専用の URL は `obsidian://omnisearch-ja?query=東京` です。
+
 ## 本家の更新を日本語版に取り込む
 
-日本語版は本家と同じプラグイン ID `omnisearch` を使うため、設定やホットキーを引き継げます。Obsidian の更新画面で Omnisearch を更新すると、本家の配布ファイルが日本語版を上書きします。上書きされた場合も、次の手順で日本語版に戻せます。
-
-Git、Ruby、Rake、Node.js、pnpm を用意し、保管庫に Omnisearch をインストールしておきます。未コミットの変更がないことを確認してから、リポジトリのルートで次のコマンドを実行します。
+未コミットの変更がないことを確認してから、リポジトリのルートで次のコマンドを実行します。
 
 ```sh
 rake update
@@ -32,9 +48,9 @@ rake update
 
 ## 保管庫への反映
 
-インストール時には、保管庫の `.obsidian/plugins/omnisearch/` にある `main.js`、`styles.css`、`manifest.json` をリポジトリの `.omnisearch-backups/` に退避し、ビルドした3ファイルで置き換えます。設定ファイル `data.json` はコピーの対象外です。3ファイルがすべて同じなら、退避と再読み込みを省略します。
+更新時には、保管庫の `.obsidian/plugins/omnisearch-ja/` にある `main.js`、`styles.css`、`manifest.json` をリポジトリの `.omnisearch-backups/` に退避し、ビルドした3ファイルで置き換えます。設定ファイル `data.json` はそのまま残します。3ファイルがすべて同じなら、退避と再読み込みを省略します。
 
-Obsidian CLI が使える場合は Omnisearch を再読み込みします。使えない場合は Obsidian を再起動してください。プラグイン一覧に `Omnisearch JA` と表示され、インデックスの作成が終わったら検索できます。
+Obsidian CLI が使える場合は Omnisearch JA を再読み込みします。使えない場合は Obsidian を再起動してください。
 
 | コマンド | 用途 |
 | --- | --- |
@@ -47,7 +63,7 @@ Obsidian CLI が使える場合は Omnisearch を再読み込みします。使�
 
 ```sh
 pnpm install --frozen-lockfile
-node build-ja.mjs
+pnpm run build
 ```
 
-`build-ja.mjs` は本家と同じ `pnpm run build` を実行し、生成した `dist/manifest.json` の表示名だけを `Omnisearch JA` に変更します。`dist/` の3ファイルを保管庫の `.obsidian/plugins/omnisearch/` にコピーし、Obsidian を再起動します。
+ビルド時に、日本語版の ID と表示名を設定した `dist/manifest.json` を生成します。リポジトリのルートにある `manifest.json` は本家の更新を取り込むために使います。保管庫の `.obsidian/plugins/omnisearch-ja/` には `dist/` の3ファイルをコピーし、Obsidian を再起動します。
